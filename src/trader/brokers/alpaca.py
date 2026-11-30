@@ -206,6 +206,8 @@ class AlpacaBroker:
             symbol=data.get("symbol", symbol),
             tradable=bool(data.get("tradable")) and data.get("status") == "active",
             fractionable=bool(data.get("fractionable")),
+            shortable=bool(data.get("shortable")),
+            easy_to_borrow=bool(data.get("easy_to_borrow")),
         )
 
     def _to_order(self, data: dict[str, Any]) -> BrokerOrder:

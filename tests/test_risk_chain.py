@@ -138,8 +138,9 @@ def test_crypto_is_long_only():
 
 
 def test_equity_shortability_respected():
-    shortable = ctx(symbol=SPY, intent=OrderIntent("SPY", Side.SELL, notional=500.0), price=600.0)
-    assert evaluate_chain(shortable).approved
+    shortable = ctx(symbol=SPY, intent=OrderIntent("SPY", Side.SELL, notional=1500.0), price=600.0)
+    outcome = evaluate_chain(shortable)
+    assert outcome.approved and outcome.intent.qty == 2  # shorts trade in whole shares
 
     unshortable = ctx(
         symbol=NOSHORT, intent=OrderIntent("XYZ", Side.SELL, notional=500.0), price=50.0
