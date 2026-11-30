@@ -144,11 +144,15 @@ class Executor:
         intent = outcome.executable()  # the chokepoint: no approval, no order
         client_order_id = new_client_order_id()
         held_qty = None
-        if intent.side is Side.SELL:
-            # The Sleeve's holding: a Bot can sell only what its own fills built.
-            row = await self._sleeves.get(_sleeve_of(bot_id), symbol.ticker)
-            if row is not None:
-                held_qty = abs(float(row["qty"]))
+        # The Sleeve's holding: a Bot can sell only what its own fills built, and an
+        # order against its sign (a sell of a long, a buy covering a short) is an exit.
+        row = await self._sleeves.get(_sleeve_of(bot_id), symbol.ticker)
+        signed = float(row["qty"]) if row is not None else 0.0
+        closing = (signed > 0 and intent.side is Side.SELL) or (
+            signed < 0 and intent.side is Side.BUY
+        )
+        if intent.side is Side.SELL and row is not None:
+            held_qty = abs(signed)
         qty, notional, tif = venue_order_params(intent, symbol, price, held_qty=held_qty)
 
         # Persist BEFORE the venue knows anything, so a crash mid-submit is recoverable.
@@ -188,7 +192,6 @@ class Executor:
             )
             return ExecutionResult(True, client_order_id, order_id, existing.broker_order_id)
         except BrokerError as exc:
-            closing = intent.side is Side.SELL
             await self._fail(order_id, symbol, str(exc), closing=closing)
             return ExecutionResult(False, client_order_id, order_id, reason=str(exc))
 

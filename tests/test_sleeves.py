@@ -145,16 +145,17 @@ def test_a_shortable_symbol_the_sleeve_does_not_hold_is_an_open_not_a_close():
     sleeve = Sleeve(bot_id=2, equity=10_000.0, capital=10_000.0)
     outcome = evaluate_chain(
         ctx(
-            intent=OrderIntent("SPY", Side.SELL, qty=10.0),
+            intent=OrderIntent("SPY", Side.SELL, qty=20.0),
             symbol=SPY,
-            price=600.0,
+            price=50.0,
             account=HELD,
             sleeve=sleeve,
         )
     )
-    # Sized as an open against the Sleeve (5% of 10k), never a whole-holding close.
+    # Sized as an open against the Sleeve (5% of 10k, in whole shares as every short is),
+    # never a whole-holding close.
     assert "reducing_position" not in [v.check for v in outcome.verdicts]
-    assert outcome.executable().qty == pytest.approx(500.0 / 600.0)
+    assert outcome.executable().qty == 10
 
 
 def test_the_full_close_is_the_sleeve_s_holding_not_the_account_s():

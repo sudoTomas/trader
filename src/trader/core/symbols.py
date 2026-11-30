@@ -146,11 +146,10 @@ def _seed_symbols() -> list[Symbol]:
                 AssetClass.CRYPTO,
                 provider_symbols={"alpaca_data": "ETH/USD", "alpaca_trading": "ETHUSD"},
             ),
-            # Long-only FIRST despite the venue allowing shorts — shortability is its
-            # own later gate, not a day-one equities feature
-            # (see docs/lessons.md#per-symbol-shadow).
+            # Long-only by default despite the venue allowing shorts: shorts are their
+            # own gate, TRADER_SHORTABLE_SYMBOLS (see docs/lessons.md#per-symbol-shadow).
             make_symbol("SPY", AssetClass.US_EQUITY, shortable=False),
-            # Commodity ETFs (#4): exposure vehicles, long-only by class default, on the
+            # Commodity ETFs (#4): exposure vehicles, long-only unless gated, on the
             # NYSE calendar. Alpaca spells ETFs like equities on both the data and the
             # trading API, so the canonical ticker is the provider spelling. A new
             # ticker shadows via TRADER_SHADOW_SYMBOLS before it may submit

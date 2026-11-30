@@ -259,8 +259,10 @@ class BotRunner:
 
     async def refresh_venue_flags(self) -> None:
         """Take each stock's and ETF's flags from the venue (#73): whether it trades it,
-        and whether it fills fractional orders. Crypto is always fractional. A failed
-        lookup fails closed to whole shares; it does not halt the symbol."""
+        whether it fills fractional orders, and whether it lends it for a short. Crypto
+        is always fractional. A short needs both the gate (``TRADER_SHORTABLE_SYMBOLS``)
+        and an easy-to-borrow venue; the venue never widens the gate. A failed lookup
+        fails closed to whole shares and no shorts; it does not halt the symbol."""
         if self.broker is None or not hasattr(self.broker, "get_asset"):
             return
         refreshed = []
@@ -272,16 +274,23 @@ class BotRunner:
                 asset = await self.broker.get_asset(symbol.for_provider("alpaca_trading"))
             except BrokerError as exc:
                 log.warning("venue_flags_unavailable", symbol=symbol.ticker, error=str(exc))
-                refreshed.append(replace(symbol, fractionable=False))
+                refreshed.append(replace(symbol, fractionable=False, shortable=False))
                 continue
+            shortable = symbol.shortable and asset.shortable and asset.easy_to_borrow
             refreshed.append(
-                replace(symbol, tradable=asset.tradable, fractionable=asset.fractionable)
+                replace(
+                    symbol,
+                    tradable=asset.tradable,
+                    fractionable=asset.fractionable,
+                    shortable=shortable,
+                )
             )
             log.info(
                 "venue_flags",
                 symbol=symbol.ticker,
                 tradable=asset.tradable,
                 fractionable=asset.fractionable,
+                shortable=shortable,
             )
         self.symbols = refreshed
 

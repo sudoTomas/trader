@@ -19,6 +19,7 @@ Gates at a glance (all default closed):
 - `TRADER_SHADOW_MODE` = `true`
 - `TRADER_LOOP_ENABLED` = `false`
 - `TRADER_SHADOW_SYMBOLS` = *(empty)*
+- `TRADER_SHORTABLE_SYMBOLS` = *(empty)*
 - `TRADER_EXIT_REVIEW_ENABLED` = `false`
 - `TRADER_BRIEFS_ENABLED` = `false`
 - `TRADER_DESK_ENABLED` = `false`
@@ -70,6 +71,7 @@ The background scheduler: what it watches, how often, and whether it submits.
 | `TRADER_LOOP_SYMBOLS` | `str` | `BTC/USD,ETH/USD` | tuning | Comma-separated symbols the loop watches and may trade. |
 | `TRADER_EXTRA_SYMBOLS` | `str` | *(empty)* | tuning | Comma-separated US-listed stocks or ETFs added to the symbol universe, minted long-only on the NYSE calendar. Adding a name here makes it known; it is watched only when also listed in `TRADER_LOOP_SYMBOLS`, and a new name should shadow via `TRADER_SHADOW_SYMBOLS` before it may submit. |
 | `TRADER_SHADOW_SYMBOLS` | `str` | *(empty)* | gate | Per-symbol shadow: comma-separated tickers that decide and risk-check but never submit, while the rest of the build trades live-paper. A new symbol earns its flip here first. |
+| `TRADER_SHORTABLE_SYMBOLS` | `str` | *(empty)* | gate | Comma-separated stocks or ETFs the bots may open shorts on (paper). Every other symbol stays long-only; crypto is always long-only. A listed symbol still shorts only while the venue marks it shortable and easy to borrow, and its shorts trade in whole shares. |
 | `TRADER_EXIT_REVIEW_ENABLED` | `bool` | `false` | gate | Exit-review lane: with a position held, the decide prompt gains a held-position block (entry, age, unrealized P&L, latest sentiment) and an explicit ask whether the thesis still holds: `close`/reduce if not, `hold` if so. Advisory only, RiskGuard never sees it. A decide-behavior change: flip only through `docs/runbooks/decide-change-gate.md` (replay it with `trader eval run --exit-review --seed-qty --seed-entry`). |
 | `TRADER_SHADOW_SIGNALS_ENABLED` | `bool` | `false` | tuning | Bot #1 subscribes to the shadow signals (#144), the Kronos forecast and the crypto derivatives reading: each is read on every decide and journaled in `decisions.signals` for scoring, never shown to the decide (a Bot defined in the store subscribes in its spec instead). Changes no decision. See `docs/runbooks/shadow-signals.md`. |
 | `TRADER_KRONOS_URL` | `str` | *(empty)* | endpoint | Base URL of the Kronos forecast sidecar (`infra/kronos/`), e.g. `http://localhost:8095`. Blank = no Kronos reading. The trader decides as usual when the sidecar is down; that decide journals no forecast. |

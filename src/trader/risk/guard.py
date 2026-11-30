@@ -10,7 +10,7 @@ Order (deliberate — an audit reader should see the cheap absolute gates first)
 2. paper gate    — a live order is impossible unless TRADER_ALPACA_LIVE_ENABLED=true
 3. kill switches — operator pause / position drift: block EVERYTHING (under drift we do
                    not know the true position, so even an exit could be wrong)
-4. class policy  — crypto + commodity ETFs long-only, equity shortability, venue
+4. class policy  — crypto long-only, shorts only on gated shortable symbols, venue
                    session open
 4b. min hold     — exits only: the model may not close a position its Bot opened less
                    than ``min_hold_seconds`` ago. Only the model's Draft is held; the
@@ -233,14 +233,18 @@ def evaluate_chain(ctx: RiskContext) -> RiskOutcome:
             unit = "units" if ctx.symbol.asset_class is AssetClass.CRYPTO else "shares"
             allow("full_close", held * ctx.price, f"closes the whole holding ({held:g} {unit})")
             return RiskOutcome(True, replace(ctx.intent, qty=held, notional=None), verdicts)
-        if ctx.symbol.fractionable:
+        # Alpaca fills a short neither fractionally nor by notional: opening one, adding
+        # to one and covering one all go in whole shares.
+        short_side = ctx.position_qty < 0 or (ctx.intent.side is Side.SELL and not ctx.is_reducing)
+        if ctx.symbol.fractionable and not short_side:
             return RiskOutcome(True, _resize(ctx.intent, notional, ctx.price), verdicts)
         shares = math.floor(requested + _QTY_EPSILON)
         if shares <= 0:
+            why = "shorts trade" if short_side else f"{ctx.symbol.ticker} trades"
             return deny(
                 "whole_shares",
                 f"{notional:.2f} is less than one share at {ctx.price:.2f}"
-                f" ({ctx.symbol.ticker} trades in whole shares only)",
+                f" ({why} in whole shares only)",
             )
         value = shares * ctx.price
         if shares == requested:
@@ -290,8 +294,8 @@ def evaluate_chain(ctx: RiskContext) -> RiskOutcome:
     if opening_short:
         if ctx.symbol.asset_class is AssetClass.CRYPTO:
             return deny("class_policy", "crypto is long-only; a sell may only close a long")
-        # Commodity ETFs deny here by class default (shortable=False); equities deny
-        # here too until shortability earns its own gate.
+        # Shortable only when TRADER_SHORTABLE_SYMBOLS lists it and the venue lends it
+        # (Settings.symbol_registry, LoopRunner.refresh_venue_flags).
         if not ctx.symbol.shortable:
             return deny("class_policy", f"{ctx.symbol.ticker} is not shortable")
     allow("class_policy", notional)

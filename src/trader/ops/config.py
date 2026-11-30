@@ -9,12 +9,13 @@ those files drift, so a new setting is documented by describing it in this file.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import Any
 
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from trader.core.symbols import SymbolRegistry, default_registry
+from trader.core.symbols import AssetClass, SymbolRegistry, default_registry
 
 # Categories: what flipping a field can do.
 GATE = "gate"  # fail-closed safety switch; the default is the closed position
@@ -190,6 +191,17 @@ class Settings(BaseSettings):
             "Per-symbol shadow: comma-separated tickers that decide and "
             "risk-check but never submit, while the rest of the build trades live-paper. A "
             "new symbol earns its flip here first."
+        ),
+    )
+    shortable_symbols: str = setting(
+        "",
+        category=GATE,
+        section="Decide loop",
+        description=(
+            "Comma-separated stocks or ETFs the bots may open shorts on (paper). Every other "
+            "symbol stays long-only; crypto is always long-only. A listed symbol still "
+            "shorts only while the venue marks it shortable and easy to borrow, and its "
+            "shorts trade in whole shares."
         ),
     )
     exit_review_enabled: bool = setting(
@@ -1026,8 +1038,22 @@ class Settings(BaseSettings):
     )
 
     def symbol_registry(self) -> SymbolRegistry:
-        """The symbol universe for this build: the seed plus ``TRADER_EXTRA_SYMBOLS``."""
-        return default_registry(t for t in self.extra_symbols.split(",") if t.strip())
+        """The symbol universe for this build: the seed plus ``TRADER_EXTRA_SYMBOLS``,
+        with ``TRADER_SHORTABLE_SYMBOLS`` marked shortable. A crypto or unknown name in the
+        shortable list raises, so a typo never reads as a gate that is on."""
+        registry = default_registry(t for t in self.extra_symbols.split(",") if t.strip())
+        for raw in self.shortable_symbols.split(","):
+            ticker = raw.strip().upper()
+            if not ticker:
+                continue
+            try:
+                symbol = registry.get(ticker)
+            except KeyError:
+                raise ValueError(f"shortable symbol {ticker!r} is unknown") from None
+            if symbol.asset_class is AssetClass.CRYPTO:
+                raise ValueError(f"shortable symbol {ticker!r} is crypto, which is long-only")
+            registry = registry.with_symbol(replace(symbol, shortable=True))
+        return registry
 
     def require_auth(self) -> None:
         """Fail closed: a server with no API key and no explicit dev opt-out must not boot."""

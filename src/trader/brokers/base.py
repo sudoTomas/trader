@@ -41,12 +41,14 @@ class AccountSnapshot:
 
 @dataclass(frozen=True)
 class VenueAsset:
-    """What the venue says about one symbol (#73): whether it trades it at all, and
-    whether it fills fractional orders."""
+    """What the venue says about one symbol (#73): whether it trades it at all, whether
+    it fills fractional orders, and whether it lends the stock for a short (absent is no)."""
 
     symbol: str
     tradable: bool
     fractionable: bool
+    shortable: bool = False
+    easy_to_borrow: bool = False
 
 
 @dataclass(frozen=True)
