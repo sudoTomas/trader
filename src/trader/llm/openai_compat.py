@@ -132,7 +132,9 @@ class OpenAIChatClient:
             resp.raise_for_status()
             payload = resp.json()
         except httpx.HTTPError as exc:
-            raise LLMError(f"{self.name}: {exc}") from exc
+            # A timeout stringifies to "", which journals as a bare "grok: ": name the type.
+            detail = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
+            raise LLMError(f"{self.name}: {detail}") from exc
 
         try:
             text = payload["choices"][0]["message"]["content"]

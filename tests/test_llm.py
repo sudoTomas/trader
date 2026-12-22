@@ -505,3 +505,20 @@ def test_decision_output_still_rejects_a_rationale_over_the_real_limit():
     DecisionOutput(action="hold", conviction=0.1, rationale="x" * 2000)
     with pytest.raises(ValidationError):
         DecisionOutput(action="hold", conviction=0.1, rationale="x" * 2001)
+
+
+async def test_a_timeout_names_its_cause():
+    """httpx timeouts stringify to "", so the error must carry the exception type."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("", request=request)
+
+    client = OpenAIChatClient(
+        name="grok",
+        model="grok-4.7",
+        base_url="http://spark",
+        client=httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://spark"),
+    )
+    with pytest.raises(LLMError) as caught:
+        await client.complete([{"role": "user", "content": "hi"}])
+    assert str(caught.value) == "grok: ReadTimeout"
