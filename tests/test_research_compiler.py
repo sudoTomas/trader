@@ -22,7 +22,7 @@ from trader.llm.base import Completion, Usage
 from trader.loop.context import build_macro_slice
 from trader.loop.journal import Journal
 from trader.ops.config import Settings
-from trader.research.compiler import SYSTEM_PROMPT, MacroViewCompiler
+from trader.research.compiler import SYSTEM_PROMPT, MacroViewCompiler, freeze_price_levels
 from trader.research.notes import ResearchDesk
 from trader.store.db import Database
 from trader.store.repos import MacroViewsRepo, ResearchNotesRepo
@@ -161,6 +161,26 @@ async def test_price_levels_are_frozen_as_example_not_current(db: Database):
     view = await MacroViewCompiler(db, llm).compile_now()
     assert "$2,400 (example-not-current)" in view["global_thesis"]
     assert "$2,400.50 (example-not-current)" in view["sections"]["crypto"]
+
+
+@pytest.mark.parametrize(
+    ("text", "frozen"),
+    [
+        ("+$26.6M net inflow", "+$26.6M (example-not-current) net inflow"),
+        ("AUM $7.38B, 4%", "AUM $7.38B (example-not-current), 4%"),
+        ("$1.2 trillion of capex", "$1.2 trillion (example-not-current) of capex"),
+        ("$5bn buyback", "$5bn (example-not-current) buyback"),
+        ("$105 to $110", "$105 (example-not-current) to $110 (example-not-current)"),
+    ],
+)
+def test_price_stamp_follows_the_unit(text: str, frozen: str):
+    """The stamp goes after a magnitude unit, not between the number and its unit."""
+    assert freeze_price_levels(text) == frozen
+
+
+def test_price_stamp_is_idempotent():
+    once = freeze_price_levels("$105 and $2,400.50 and +$26.6M")
+    assert freeze_price_levels(once) == once
 
 
 async def test_sections_without_valid_citations_are_dropped(db: Database):
