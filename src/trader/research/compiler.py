@@ -46,8 +46,14 @@ COMPILE_MAX_TOKENS = 8192
 
 CITATION = re.compile(r"\[note:(\d+)\]")
 POLY_CITATION = re.compile(r"\[poly:(\d+)\]")
-# $-amounts not already stamped: "$2,400", "$2,400.50", "$ 105".
-PRICE_LEVEL = re.compile(r"(\$\s?\d[\d,]*(?:\.\d+)?)(?!\s*\(example-not-current\))")
+# $-amounts not already stamped: "$2,400", "$2,400.50", "$ 105", "$26.6M", "$1.2 trillion".
+# A magnitude unit stays with its number, so the stamp lands after it. The amount is an
+# atomic group: without it a stamped "$105 (example-not-current)" backtracks to "$10".
+PRICE_LEVEL = re.compile(
+    r"((?>\$\s?\d[\d,]*(?:\.\d+)?"
+    r"(?:\s?(?:thousand|million|billion|trillion)\b|(?:bn|mn|[KkMmBbTt])(?![A-Za-z]))?))"
+    r"(?!\s*\(example-not-current\))"
+)
 
 SYSTEM_PROMPT = """You compile an operator's research notes into one Macro View digest \
 for an automated trading system.
