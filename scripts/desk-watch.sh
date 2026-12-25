@@ -71,7 +71,9 @@ if [ -n "$NOTE" ]; then
   MSG="desk-watch [ids $((LAST+1))..$MAX_ID]:$NOTE"
   echo "$(date -Is) $MSG" >> "$LOG"
   echo "$MSG" | systemd-cat -t trader-desk-watch -p notice
-  command -v notify-send >/dev/null && notify-send "trader desk" "$MSG" 2>/dev/null
+  # Best effort: on a headless box notify-send has no display and exits 1. That must
+  # not fail the unit, or every hour with something to report shows up as a failed run.
+  command -v notify-send >/dev/null && notify-send "trader desk" "$MSG" 2>/dev/null || true
 else
   echo "$(date -Is) quiet [ids $((LAST+1))..$MAX_ID] critic_spend=\$${CRITIC_SPEND:-0}" >> "$LOG"
 fi
