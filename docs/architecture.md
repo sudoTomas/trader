@@ -317,7 +317,11 @@ the unversioned out-of-repo maintenance).
   (debounced) on note change: a global thesis + per-asset-class sections. Rules (from the
   ai-quoting anti-slop pattern): every claim cites note ids; contradictions preserved as
   `disputed`, never LLM-resolved; **price levels frozen as example-not-current — the pattern
-  is the knowledge**; stale/retired notes drop out. Nemotron fallback if xAI is quarantined.
+  is the knowledge**; stale/retired notes drop out. Sections are keyed by the traded asset
+  classes only (`crypto`, `us_equity`, `commodity_etf`), and every entry is written to fit
+  the lane: a thesis cap plus a section cap that together fit its budget, one fix-up round
+  trip when the model overshoots, and whatever still does not fit drops whole at write
+  time (#187). Nemotron fallback if xAI is quarantined.
 - **Advisory firewall (structural, not just prompt).** The decide prompt receives a budgeted
   Macro View slice in its **own lane** — operator judgment and market facts starve
   independently; entries drop whole, never truncated mid-thought; empty → the block is

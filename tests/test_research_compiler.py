@@ -17,10 +17,12 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+import trader.research.compiler as macro_compiler
 from trader.core.symbols import default_registry
 from trader.llm.base import Completion, Usage
 from trader.loop.context import build_macro_slice
 from trader.loop.journal import Journal
+from trader.loop.sources import MACRO_BUDGET_CHARS
 from trader.ops.config import Settings
 from trader.research.compiler import SYSTEM_PROMPT, MacroViewCompiler
 from trader.research.notes import ResearchDesk
@@ -190,6 +192,104 @@ async def test_compiler_leaves_room_for_a_full_digest(db: Database):
     llm = CapturingLLM([reply(f"thesis [note:{note['id']}]", {})])
     await MacroViewCompiler(db, llm).compile_now()
     assert llm.max_tokens == [8192]
+
+
+# --- the lane budget (#187) ---------------------------------------------------
+# Views v142-v145 carried 2.2-4.8K-char entries against the lane's 2,000-char budget, so the
+# lane dropped them whole and most decisions saw no Macro View at all; and the model named
+# its commodity section `commodities`, a key no symbol reads. The compiler now writes
+# entries that fit, under the keys the lane reads.
+
+COMPILE_SCHEMA = macro_compiler.COMPILE_SCHEMA
+SECTION_KEYS = macro_compiler.SECTION_KEYS
+SECTION_MAX_CHARS = macro_compiler.SECTION_MAX_CHARS
+THESIS_MAX_CHARS = macro_compiler.THESIS_MAX_CHARS
+
+
+def test_compiler_is_told_the_budget_and_the_keys_the_lane_reads():
+    assert SECTION_KEYS == ("crypto", "us_equity", "commodity_etf")
+    for key in SECTION_KEYS:
+        assert f"`{key}`" in SYSTEM_PROMPT
+    assert f"{THESIS_MAX_CHARS:,} characters" in SYSTEM_PROMPT
+    assert f"{SECTION_MAX_CHARS:,} characters" in SYSTEM_PROMPT
+    sections = COMPILE_SCHEMA["properties"]["sections"]
+    assert set(sections["properties"]) == set(SECTION_KEYS)
+    assert sections["additionalProperties"] is False
+
+
+@pytest.mark.parametrize("asset_class", SECTION_KEYS)
+def test_a_view_at_the_caps_renders_whole_in_every_lane(asset_class: str):
+    row = view_row(thesis="T" * THESIS_MAX_CHARS, sections={asset_class: "S" * SECTION_MAX_CHARS})
+    slice_ = build_macro_slice(row, asset_class, budget_chars=MACRO_BUDGET_CHARS)
+    assert slice_ is not None and len(slice_.entries) == 2
+
+
+async def test_an_over_budget_digest_goes_back_once_to_be_fixed(db: Database):
+    desk = ResearchDesk(db)
+    note = await desk.submit(title="n", body="b")
+    cite = f"[note:{note['id']}]"
+    llm = CapturingLLM(
+        [
+            reply(
+                "T" * (THESIS_MAX_CHARS + 1) + cite,
+                {"crypto": "C" * (SECTION_MAX_CHARS + 1) + cite, "commodities": f"gold {cite}"},
+            ),
+            reply(
+                f"short thesis {cite}", {"crypto": f"short {cite}", "commodity_etf": f"gold {cite}"}
+            ),
+        ]
+    )
+    view = await MacroViewCompiler(db, llm).compile_now()
+
+    assert len(llm.calls) == 2
+    retry = llm.calls[1][1]
+    assert [m["role"] for m in retry] == ["system", "user", "assistant", "user"]
+    ask = retry[-1]["content"]
+    assert "`global_thesis`" in ask and "`crypto`" in ask and "`commodities`" in ask
+    assert f"{SECTION_MAX_CHARS:,}" in ask
+    assert view["global_thesis"] == f"short thesis {cite}"
+    assert view["sections"] == {"crypto": f"short {cite}", "commodity_etf": f"gold {cite}"}
+
+
+async def test_what_still_breaks_the_budget_after_the_retry_drops_whole(db: Database):
+    desk = ResearchDesk(db)
+    note = await desk.submit(title="n", body="b")
+    cite = f"[note:{note['id']}]"
+    oversize = reply(
+        "T" * THESIS_MAX_CHARS + cite,
+        {
+            "crypto": "C" * SECTION_MAX_CHARS + cite,
+            "us_equity": f"fits {cite}",
+            "rates": f"not a lane {cite}",
+        },
+    )
+    llm = CapturingLLM([oversize, oversize])
+    view = await MacroViewCompiler(db, llm).compile_now()
+
+    assert len(llm.calls) == 2
+    assert view["global_thesis"] == ""
+    assert view["sections"] == {"us_equity": f"fits {cite}"}
+
+
+async def test_the_price_stamp_counts_against_the_budget(db: Database):
+    desk = ResearchDesk(db)
+    note = await desk.submit(title="n", body="b")
+    cite = f"[note:{note['id']}]"
+    text = "C" * (SECTION_MAX_CHARS - len(cite) - 7) + " $2,400" + cite  # fits only unstamped
+    llm = CapturingLLM([reply("", {"crypto": text}), reply("", {"crypto": f"ok {cite}"})])
+    view = await MacroViewCompiler(db, llm).compile_now()
+    assert len(llm.calls) == 2 and view["sections"] == {"crypto": f"ok {cite}"}
+
+
+async def test_a_failed_retry_keeps_the_first_digest_within_budget(db: Database):
+    desk = ResearchDesk(db)
+    note = await desk.submit(title="n", body="b")
+    cite = f"[note:{note['id']}]"
+    first = reply(f"t {cite}", {"crypto": "C" * SECTION_MAX_CHARS + cite, "us_equity": f"u {cite}"})
+    llm = CapturingLLM([first, "not json"])
+    view = await MacroViewCompiler(db, llm).compile_now()
+    assert view["global_thesis"] == f"t {cite}"
+    assert view["sections"] == {"us_equity": f"u {cite}"}
 
 
 async def test_compile_versions_increment_and_audit(db: Database):
