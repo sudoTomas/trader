@@ -202,7 +202,9 @@ SignalScheduler → ContextBuilder → (analyst desk) → Decider → (Confirm) 
   breakers → approval threshold (large orders park as pending) → full close (an exit for at
   least 98% of the holding's value closes the held qty, so a dollar-rounded close leaves no
   dust) → whole shares (a symbol the
-  venue will not fill fractionally gets a share count, rounded down; its `fractionable` and
+  venue will not fill fractionally, and every short, gets a share count, rounded down,
+  except that an exit worth less than one share takes one share (never more than held)
+  rather than being denied; its `fractionable` and
   `tradable` flags come from Alpaca's assets endpoint when the loop starts, and a failed
   lookup fails closed to whole shares). Unreadable input = deny.
   (Consolidates what v1 scattered across sleeve/translator/tournament;

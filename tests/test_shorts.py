@@ -79,6 +79,32 @@ def test_a_cover_trades_whole_shares_or_the_whole_short():
     assert full.approved and full.intent.qty == 10
 
 
+def test_a_partial_cover_under_one_share_takes_one_share_not_nothing():
+    # #183: a 1-share GLD short at 331.35; the exit review asked to cover 165 (half).
+    gld = make_symbol("GLD", AssetClass.COMMODITY_ETF, shortable=True)
+    outcome = evaluate_chain(
+        ctx(
+            intent=OrderIntent("GLD", Side.BUY, notional=165.0),
+            symbol=gld,
+            price=331.35,
+            account=AccountState(equity=100_000.0, positions={"GLD": -1}),
+        )
+    )
+    assert outcome.approved, outcome.reason
+    assert (outcome.intent.qty, outcome.intent.notional) == (1, None)
+    last = outcome.verdicts[-1]
+    assert (last.check, last.action) == ("whole_shares", "clamp")
+    assert "rounded up to 1 whole share" in last.reason
+
+    # A larger short covers one share: the smallest cover, never the whole short.
+    three = short(OrderIntent("SLV", Side.BUY, notional=0.2 * PRICE), held=-3)
+    assert three.approved and three.intent.qty == 1
+
+    # Opening a short under one share is still denied.
+    opened = short(OrderIntent("SLV", Side.SELL, notional=0.6 * PRICE))
+    assert denied_by(opened) in {"whole_shares", "min_notional", "no_trade_band"}
+
+
 def test_longs_on_a_shortable_symbol_stay_fractional():
     outcome = short(OrderIntent("SLV", Side.BUY, notional=1_000.0))
 

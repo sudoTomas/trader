@@ -239,6 +239,13 @@ def evaluate_chain(ctx: RiskContext) -> RiskOutcome:
         if ctx.symbol.fractionable and not short_side:
             return RiskOutcome(True, _resize(ctx.intent, notional, ctx.price), verdicts)
         shares = math.floor(requested + _QTY_EPSILON)
+        if shares <= 0 and ctx.is_reducing:
+            # An exit never rounds to nothing: denying it would leave the whole position on
+            # (#183). It takes the smallest exit the venue fills, one share, capped at the
+            # holding, so it still only reduces. Opens under one share are denied below.
+            qty = min(1.0, held)
+            clamp("whole_shares", qty * ctx.price, "rounded up to 1 whole share (smallest exit)")
+            return RiskOutcome(True, replace(ctx.intent, qty=qty, notional=None), verdicts)
         if shares <= 0:
             why = "shorts trade" if short_side else f"{ctx.symbol.ticker} trades"
             return deny(
