@@ -166,16 +166,32 @@ async def test_price_levels_are_frozen_as_example_not_current(db: Database):
 @pytest.mark.parametrize(
     ("text", "frozen"),
     [
-        ("+$26.6M net inflow", "+$26.6M (example-not-current) net inflow"),
-        ("AUM $7.38B, 4%", "AUM $7.38B (example-not-current), 4%"),
-        ("$1.2 trillion of capex", "$1.2 trillion (example-not-current) of capex"),
-        ("$5bn buyback", "$5bn (example-not-current) buyback"),
         ("$105 to $110", "$105 (example-not-current) to $110 (example-not-current)"),
+        ("$100K support", "$100K (example-not-current) support"),
+        ("$95 thousand floor", "$95 thousand (example-not-current) floor"),
+        ("retest of $2,400.50", "retest of $2,400.50 (example-not-current)"),
     ],
 )
 def test_price_stamp_follows_the_unit(text: str, frozen: str):
-    """The stamp goes after a magnitude unit, not between the number and its unit."""
+    """A price level is frozen, and the stamp goes after its unit, never inside it."""
     assert freeze_price_levels(text) == frozen
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "+$26.6M net inflow on Dec 21",
+        "-$32.5 million outflow on Dec 22",
+        "AUM $7.38B, 4%",
+        "$1.2 trillion of capex",
+        "$5bn buyback",
+        "$40mn raise",
+        "$2.1T market cap",
+    ],
+)
+def test_flows_and_aggregates_are_not_stamped(text: str):
+    """Millions and up are flows, AUM, caps: dated facts, not price levels (#186)."""
+    assert freeze_price_levels(text) == text
 
 
 def test_price_stamp_is_idempotent():
