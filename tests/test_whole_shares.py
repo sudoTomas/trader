@@ -55,9 +55,10 @@ def test_a_close_rounds_down_or_takes_the_whole_holding():
     assert full.approved and full.intent.qty == 10
     assert full.verdicts[-1].reason == "closes the whole holding (10 shares)"
 
-    dust = whole(OrderIntent("BALY", Side.SELL, notional=10.0), held=10)
-    assert denied_by(dust) == "whole_shares"
-    assert "less than one share" in dust.reason
+    # An exit worth less than one share takes one share rather than nothing (#183).
+    small = whole(OrderIntent("BALY", Side.SELL, notional=5.0), held=10)
+    assert small.approved and small.intent.qty == 1
+    assert small.verdicts[-1].action == "clamp"
 
 
 def test_fractionable_symbols_are_untouched():
