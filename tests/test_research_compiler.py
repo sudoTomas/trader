@@ -22,7 +22,7 @@ from trader.llm.base import Completion, Usage
 from trader.loop.context import build_macro_slice
 from trader.loop.journal import Journal
 from trader.ops.config import Settings
-from trader.research.compiler import SYSTEM_PROMPT, MacroViewCompiler
+from trader.research.compiler import SYSTEM_PROMPT, MacroViewCompiler, freeze_price_levels
 from trader.research.notes import ResearchDesk
 from trader.store.db import Database
 from trader.store.repos import MacroViewsRepo, ResearchNotesRepo
@@ -161,6 +161,42 @@ async def test_price_levels_are_frozen_as_example_not_current(db: Database):
     view = await MacroViewCompiler(db, llm).compile_now()
     assert "$2,400 (example-not-current)" in view["global_thesis"]
     assert "$2,400.50 (example-not-current)" in view["sections"]["crypto"]
+
+
+@pytest.mark.parametrize(
+    ("text", "frozen"),
+    [
+        ("$105 to $110", "$105 (example-not-current) to $110 (example-not-current)"),
+        ("$100K support", "$100K (example-not-current) support"),
+        ("$95 thousand floor", "$95 thousand (example-not-current) floor"),
+        ("retest of $2,400.50", "retest of $2,400.50 (example-not-current)"),
+    ],
+)
+def test_price_stamp_follows_the_unit(text: str, frozen: str):
+    """A price level is frozen, and the stamp goes after its unit, never inside it."""
+    assert freeze_price_levels(text) == frozen
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "+$26.6M net inflow on Dec 21",
+        "-$32.5 million outflow on Dec 22",
+        "AUM $7.38B, 4%",
+        "$1.2 trillion of capex",
+        "$5bn buyback",
+        "$40mn raise",
+        "$2.1T market cap",
+    ],
+)
+def test_flows_and_aggregates_are_not_stamped(text: str):
+    """Millions and up are flows, AUM, caps: dated facts, not price levels (#186)."""
+    assert freeze_price_levels(text) == text
+
+
+def test_price_stamp_is_idempotent():
+    once = freeze_price_levels("$105 and $2,400.50 and +$26.6M")
+    assert freeze_price_levels(once) == once
 
 
 async def test_sections_without_valid_citations_are_dropped(db: Database):

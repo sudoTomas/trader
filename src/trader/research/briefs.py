@@ -11,7 +11,8 @@ the sentiment poller guards against, so no inputs means no brief and no LLM call
 The Macro View anti-slop rules (see docs/lessons.md#macro-view-advisory-firewall) apply per
 part: an uncited/ghost-cited thesis drops the
 whole brief (a brief with no backed thesis isn't a brief); uncited points drop
-individually; every ``$``-amount is stamped example-not-current.
+individually; every ``$`` price level is stamped example-not-current (flows in millions
+or more stay unstamped: dated facts, not levels).
 
 Advisory by construction: the decide prompt receives only a budgeted lane (behind
 ``TRADER_BRIEFS_ENABLED``), and RiskGuard has no parameter that could carry a brief.
