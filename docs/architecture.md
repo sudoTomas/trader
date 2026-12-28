@@ -317,7 +317,8 @@ the unversioned out-of-repo maintenance).
   (debounced) on note change: a global thesis + per-asset-class sections. Rules (from the
   ai-quoting anti-slop pattern): every claim cites note ids; contradictions preserved as
   `disputed`, never LLM-resolved; **price levels frozen as example-not-current — the pattern
-  is the knowledge**; stale/retired notes drop out. Sections are keyed by the traded asset
+  is the knowledge** (flows and aggregates in millions or more are dated facts and stay
+  unstamped); stale/retired notes drop out. Sections are keyed by the traded asset
   classes only (`crypto`, `us_equity`, `commodity_etf`), and every entry is written to fit
   the lane: a thesis cap plus a section cap that together fit its budget, one fix-up round
   trip when the model overshoots, and whatever still does not fit drops whole at write

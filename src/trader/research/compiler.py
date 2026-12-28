@@ -8,8 +8,10 @@ audit are enforced here, not just prompted:
   dropped before storage (the model invented it, or laundered a stale claim).
 - **Contradictions survive**: disputed notes are labeled and included; the prompt forbids
   resolving them, and the compiler never filters a note for disagreeing.
-- **Price levels freeze**: every ``$``-amount in compiled text is stamped
-  ``(example-not-current)`` — the pattern is the knowledge, the number is history.
+- **Price levels freeze**: every ``$`` price level in compiled text is stamped
+  ``(example-not-current)`` — the pattern is the knowledge, the number is history. An
+  amount in millions or more is a flow or an aggregate (ETF inflow, AUM, market cap), a
+  dated fact rather than a level, and stays unstamped so it reads as evidence (#186).
 - **Entries fit the lane** (#187): the decide prompt drops a Macro View entry whole when it
   overruns the lane budget, so the compiler caps the thesis and each section to fit
   together, names the lane's keys (``commodity_etf``, not ``commodities``), sends an
@@ -63,8 +65,17 @@ COMPILE_MAX_TOKENS = 8192
 
 CITATION = re.compile(r"\[note:(\d+)\]")
 POLY_CITATION = re.compile(r"\[poly:(\d+)\]")
-# $-amounts not already stamped: "$2,400", "$2,400.50", "$ 105".
-PRICE_LEVEL = re.compile(r"(\$\s?\d[\d,]*(?:\.\d+)?)(?!\s*\(example-not-current\))")
+# $-amounts not already stamped: "$2,400", "$2,400.50", "$ 105", "$26.6M", "$1.2 trillion".
+# A magnitude unit stays with its number, so the stamp lands after it. The amount is an
+# atomic group: without it a stamped "$105 (example-not-current)" backtracks to "$10".
+PRICE_LEVEL = re.compile(
+    r"((?>\$\s?\d[\d,]*(?:\.\d+)?"
+    r"(?:\s?(?:thousand|million|billion|trillion)\b|(?:bn|mn|[KkMmBbTt])(?![A-Za-z]))?))"
+    r"(?!\s*\(example-not-current\))"
+)
+# A unit of a million or more marks a flow or an aggregate, never a price level: no
+# asset in the book trades in millions a unit. "K"/"thousand" stays a level ("$100K").
+AGGREGATE_UNIT = re.compile(r"(?:million|billion|trillion|bn|mn|[MmBbTt])$")
 
 SYSTEM_PROMPT = f"""You compile an operator's research notes into one Macro View digest \
 for an automated trading system.
@@ -122,9 +133,17 @@ The inputs also carry a Polymarket block: crowd-priced odds on macro events. Cit
 [poly:<id>], state the odds as odds (not as a forecast), and never let it outweigh a note."""
 
 
+def _freeze(match: re.Match[str]) -> str:
+    amount = match.group(1)
+    if AGGREGATE_UNIT.search(amount):
+        return amount
+    return f"{amount} (example-not-current)"
+
+
 def freeze_price_levels(text: str) -> str:
-    """Stamp every $-amount as example-not-current (idempotent)."""
-    return PRICE_LEVEL.sub(r"\1 (example-not-current)", text)
+    """Stamp every $ price level as example-not-current (idempotent). Flows and other
+    aggregates in millions or more stay as written: they are dated facts, not levels."""
+    return PRICE_LEVEL.sub(_freeze, text)
 
 
 def _budget_problems(thesis: str, sections: dict[str, str]) -> list[str]:

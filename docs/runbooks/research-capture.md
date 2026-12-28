@@ -69,6 +69,8 @@ MCP: `get_macro_view`, `compile_macro_view`.
 
 Compiled claims cite `[note:<id>]`; uncited sections are dropped at compile time, disputes
 are preserved (never LLM-resolved), and every `$`-level is stamped `(example-not-current)`.
+Flows and aggregates in millions or more (`$26.6M`, `$7.38B`) are dated facts, not
+levels, and stay unstamped.
 The decide prompt receives a budgeted slice in its own lane; RiskGuard never sees it.
 
 ## The markdown mirror (part 3, EAI-179)

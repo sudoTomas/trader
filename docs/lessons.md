@@ -181,7 +181,9 @@ prompt; entries drop whole, never truncated mid-thought; an empty render omits t
 RiskGuard has no parameter that can carry it (asserted by test) and every decision
 journals its `macro_view_version`. The compiler enforces the anti-slop rules in code:
 sections that cite no included note id are dropped, disputed notes are preserved and
-labeled, every `$` amount is stamped example-not-current, and stale/retired notes never
+labeled, every `$` price level is stamped example-not-current (a flow or aggregate in
+millions or more is a dated fact and stays unstamped, or the critic discounts real ETF
+flows as examples), and stale/retired notes never
 reach the prompt. Because the lane drops whole, the compiler owns the fit: it writes
 entries under per-entry caps that sum to the lane budget, under the lane's own keys, and
 drops at write time what still does not fit (#187: 4.8K-char sections had silently

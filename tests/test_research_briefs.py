@@ -156,6 +156,31 @@ async def test_price_levels_are_frozen_as_example_not_current(db: Database):
     assert "$2,400.50 (example-not-current)" in brief["points"][0]
 
 
+async def test_dated_flows_read_as_current_facts_not_examples(db: Database):
+    """A flow in millions or billions is a dated fact, not a price level: it stays
+    unstamped, so the critic does not discount it as an example (#186). A price level in
+    the same brief is still frozen."""
+    ids = await seed_inputs(db)
+    llm = CapturingLLM(
+        [
+            brief_reply(
+                f"ETH ETFs took +$16.8M in the week to Dec 26 [note:{ids['eth']}]",
+                [
+                    f"-$32.5M outflow on Dec 22; 5-day net +$74.4M [note:{ids['eth']}]",
+                    f"$74.6M of ETH left exchanges; $2,400 support held [note:{ids['eth']}]",
+                ],
+            )
+        ]
+    )
+    brief = await BriefCompiler(db, llm, symbols=["ETH/USD"]).compile_now("ETH/USD")
+    assert brief["thesis"] == f"ETH ETFs took +$16.8M in the week to Dec 26 [note:{ids['eth']}]"
+    assert brief["points"][0] == f"-$32.5M outflow on Dec 22; 5-day net +$74.4M [note:{ids['eth']}]"
+    assert brief["points"][1] == (
+        f"$74.6M of ETH left exchanges; $2,400 (example-not-current) support held "
+        f"[note:{ids['eth']}]"
+    )
+
+
 async def test_no_symbol_scoped_inputs_means_no_brief_and_no_llm_call(db: Database):
     desk = ResearchDesk(db)
     await desk.submit(title="macro", body="unscoped")  # feeds the Macro View, not a brief
