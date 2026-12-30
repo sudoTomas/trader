@@ -741,3 +741,35 @@ async def test_fill_application_trusts_venue_position_qty_over_gross_accumulatio
     assert await executor.apply_event(event) is True
     row = await db.fetch_one("SELECT qty FROM positions WHERE symbol = 'BTC/USD'")
     assert float(row["qty"]) == 0.00798  # venue truth, not the 0.008 gross
+
+
+async def test_partial_fills_net_of_fee_keep_the_fill_price_as_entry(db: Database):
+    """A crypto buy filled in two parts, with the fee taken from the asset. The entry is
+    still the fill price: the fee shrinks the position, not the price paid. Live
+    2026-12-30 (order 83): fills at 1574.46 and 1574.641, Alpaca's entry 1574.64, but
+    the ledger booked 1578.55 because it divided gross cost by the fee-net quantity."""
+    outcome = await approved_outcome(db)
+    executor = Executor(db, FakeAlpaca())
+    result = await executor.execute(outcome, BTC, price=60_000.0)
+
+    def part(kind: str, qty: float, price: float, held: float, n: int) -> OrderEvent:
+        return OrderEvent(
+            event=kind,
+            client_order_id=result.client_order_id,
+            broker_order_id="brk-1",
+            status="filled" if kind == "fill" else "partially_filled",
+            ts=NOW,
+            filled_qty=qty,
+            fill_price=price,
+            execution_id=f"exec-part-{n}",
+            position_qty=held,  # net of the venue's in-asset fee (25 bps)
+        )
+
+    assert await executor.apply_event(part("partial_fill", 0.0001, 60_000.0, 0.00009975, 1))
+    assert await executor.apply_event(part("fill", 0.0079, 60_000.0, 0.00798, 2))
+
+    row = await db.fetch_one("SELECT * FROM positions WHERE symbol = 'BTC/USD'")
+    assert float(row["qty"]) == 0.00798
+    assert float(row["avg_entry_price"]) == pytest.approx(60_000.0)
+    sleeve = await db.fetch_one("SELECT * FROM bot_positions WHERE symbol = 'BTC/USD'")
+    assert float(sleeve["avg_entry_price"]) == pytest.approx(60_000.0)
