@@ -87,11 +87,15 @@ def _sleeve_of(bot_id: int | None) -> int:
 def _fold_entry(
     held: float, avg: float | None, signed: float, new_qty: float, price: float | None
 ) -> float | None:
-    """Weighted average entry while adding; a reduction keeps the existing basis."""
+    """Weighted average entry while adding; a reduction keeps the existing basis.
+
+    The weights are the held and filled quantities, not ``new_qty``: a crypto fee comes
+    out of the asset, so the venue's net ``new_qty`` is smaller than ``held + signed``,
+    and dividing the gross cost by it books the fee into the entry price."""
     if held == 0 or (held > 0) != (signed > 0):
         return price if held == 0 else avg
     if price is not None and new_qty != 0:
-        return ((held * (avg or price)) + (signed * price)) / new_qty
+        return ((held * (avg or price)) + (signed * price)) / (held + signed)
     return avg
 
 
