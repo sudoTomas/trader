@@ -64,6 +64,28 @@ def test_nyse_half_day_closes_at_1300():
     assert not cal.is_open(et(2026, 11, 27, 13, 0))
 
 
+def test_nyse_2027_holidays_and_half_day():
+    # 2027 from the NYSE calendar. The stock loop ran all of Fri 2027-01-01 and sent
+    # a USO cover that Alpaca queued to Monday's open instead of rejecting it.
+    cal = NYSECalendar()
+    for m, d in [
+        (1, 1),
+        (1, 18),
+        (2, 15),
+        (3, 26),
+        (5, 31),
+        (6, 18),
+        (7, 5),
+        (9, 6),
+        (11, 25),
+        (12, 24),
+    ]:
+        assert not cal.is_open(et(2027, m, d, 12, 0)), (m, d)
+    assert cal.is_open(et(2027, 11, 26, 12, 59))  # day after Thanksgiving
+    assert not cal.is_open(et(2027, 11, 26, 13, 0))
+    assert cal.next_open(et(2026, 12, 31, 17, 0)) == et(2027, 1, 4, 9, 30).astimezone(UTC)
+
+
 def test_nyse_next_open_skips_weekend_and_holiday():
     cal = NYSECalendar()
     # Saturday → Monday 09:30 ET.
