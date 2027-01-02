@@ -14,11 +14,13 @@ Globex calendar (futures/IBKR are out of scope for v2). Semantics preserved:
 - ``session_day`` is the venue's trading-day bucket (daily-loss windows): defined at every
   instant, never rolls mid-session, always rolls between sessions.
 
-HOLIDAY DATA — minimal fixed lists for 2026 (extension point): the constructor accepts
-``holidays=`` / ``half_days=`` overrides, so extending coverage means appending future
-years to the module constants or swapping in an exchange-calendar dependency behind the
-same parameters. Past the listed years the weekday/hour logic still holds; the failure
-mode is "open on a holiday", which the broker itself rejects.
+HOLIDAY DATA — fixed lists for 2026-2027 from the NYSE published calendar (extension
+point): the constructor accepts ``holidays=`` / ``half_days=`` overrides, so extending
+coverage means appending future years to the module constants or swapping in an
+exchange-calendar dependency behind the same parameters. Past the listed years the
+weekday/hour logic still holds; the failure mode is "open on a holiday". Alpaca does NOT
+reject a market order sent then: it accepts it and queues it to the next open (seen on
+2027-01-01, before 2027 was listed), so append each year before it starts.
 """
 
 from __future__ import annotations
@@ -87,7 +89,7 @@ class AlwaysOpenCalendar:
 
 
 #: NYSE full-closure holidays, keyed by ET calendar date.
-NYSE_HOLIDAYS_2026 = frozenset(
+NYSE_HOLIDAYS = frozenset(
     {
         date(2026, 1, 1),  # New Year's Day
         date(2026, 1, 19),  # MLK Day
@@ -99,13 +101,24 @@ NYSE_HOLIDAYS_2026 = frozenset(
         date(2026, 9, 7),  # Labor Day
         date(2026, 11, 26),  # Thanksgiving
         date(2026, 12, 25),  # Christmas
+        date(2027, 1, 1),  # New Year's Day
+        date(2027, 1, 18),  # MLK Day
+        date(2027, 2, 15),  # Washington's Birthday
+        date(2027, 3, 26),  # Good Friday
+        date(2027, 5, 31),  # Memorial Day
+        date(2027, 6, 18),  # Juneteenth (observed; Jun 19 is a Saturday)
+        date(2027, 7, 5),  # Independence Day (observed; Jul 4 is a Sunday)
+        date(2027, 9, 6),  # Labor Day
+        date(2027, 11, 25),  # Thanksgiving
+        date(2027, 12, 24),  # Christmas (observed; Dec 25 is a Saturday)
     }
 )
 
 #: NYSE half days (early close time), keyed by ET calendar date.
-NYSE_HALF_DAYS_2026: dict[date, time] = {
+NYSE_HALF_DAYS: dict[date, time] = {
     date(2026, 11, 27): time(13, 0),  # Day after Thanksgiving
     date(2026, 12, 24): time(13, 0),  # Christmas Eve
+    date(2027, 11, 26): time(13, 0),  # Day after Thanksgiving
 }
 
 
@@ -123,8 +136,8 @@ class NYSECalendar:
         half_days: dict[date, time] | None = None,
     ) -> None:
         self._tz = ZoneInfo("America/New_York")
-        self._holidays = frozenset(NYSE_HOLIDAYS_2026 if holidays is None else holidays)
-        self._half_days = dict(NYSE_HALF_DAYS_2026 if half_days is None else half_days)
+        self._holidays = frozenset(NYSE_HOLIDAYS if holidays is None else holidays)
+        self._half_days = dict(NYSE_HALF_DAYS if half_days is None else half_days)
 
     def _is_trading_day(self, day: date) -> bool:
         return day.weekday() < 5 and day not in self._holidays
